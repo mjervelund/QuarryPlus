@@ -6,6 +6,7 @@ import com.yogpc.qp.QuarryPlus;
 import com.yogpc.qp.machine.PowerEntity;
 import com.yogpc.qp.machine.quarry.QuarryEntity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.energy.EnergyHandler;
@@ -23,7 +24,8 @@ public final class MachineEnergyHandlerTest {
         return List.of(
             TestFunction.create(QuarryPlus.modID, "MachineEnergyHandlerTestLoadHandler", instance::loadHandler),
             TestFunction.create(QuarryPlus.modID, "MachineEnergyHandlerTestInsertThanMax", instance::insertThanMax),
-            TestFunction.create(QuarryPlus.modID, "MachineEnergyHandlerTestInsertThanMax2", instance::insertThanMax2)
+            TestFunction.create(QuarryPlus.modID, "MachineEnergyHandlerTestInsertThanMax2", instance::insertThanMax2),
+            TestFunction.create(QuarryPlus.modID, "MachineEnergyHandlerTestAbortThroughTwoSides", instance::abortThroughTwoSides)
         );
     }
 
@@ -99,6 +101,23 @@ public final class MachineEnergyHandlerTest {
             tx.commit();
         }
         assertEquals(10000, inserted, "Quarry should not receive energy than its capacity");
+
+        helper.succeed();
+    }
+
+    public void abortThroughTwoSides(GameTestHelper helper) {
+        var pos = BlockPos.ZERO.above();
+        QuarryEntity quarry = getHandler(helper, pos).getKey();
+        var up = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(pos), Direction.UP);
+        var down = helper.getLevel().getCapability(Capabilities.Energy.BLOCK, helper.absolutePos(pos), Direction.DOWN);
+        assertNotNull(up);
+        assertNotNull(down);
+
+        try (var tx = Transaction.openRoot()) {
+            up.insert(1000, tx);
+            down.insert(1000, tx);
+        }
+        assertEquals(0, quarry.getEnergy(), "Without commit, the energy of both sides must be reverted");
 
         helper.succeed();
     }
