@@ -1,5 +1,6 @@
 package com.yogpc.qp.neoforge.machine;
 
+import com.google.common.collect.MapMaker;
 import com.yogpc.qp.machine.MachineStorage;
 import com.yogpc.qp.machine.MachineStorageFactory;
 import com.yogpc.qp.machine.MachineStorageHolder;
@@ -10,6 +11,8 @@ import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+
+import java.util.Map;
 
 /**
  * Required to access internal fields of {@link MachineStorage} in ItemStorageImpl and FluidStorageImpl for {@link ResourceHandler}.
@@ -22,8 +25,15 @@ public final class MachineStorageNeoForge extends MachineStorage {
         }
     }
 
+    /**
+     * One handler, so one journal, per machine. With a journal per lookup, two sides used in one transaction are
+     * reverted in the order of their first use, and the storage ends with what the second one saw.
+     */
+    private static final Map<Object, ResourceHandler<ItemResource>> ITEM_HANDLERS = new MapMaker().weakKeys().weakValues().makeMap();
+    private static final Map<Object, ResourceHandler<FluidResource>> FLUID_HANDLERS = new MapMaker().weakKeys().weakValues().makeMap();
+
     public static <T> ResourceHandler<ItemResource> createItemHandler(MachineStorageHolder<T> holder, T object) {
-        return new ItemStorageImpl<>(holder, object, true);
+        return ITEM_HANDLERS.computeIfAbsent(object, _ -> new ItemStorageImpl<>(holder, object, true));
     }
 
     /**
@@ -31,11 +41,11 @@ public final class MachineStorageNeoForge extends MachineStorage {
      * other item transport connect to the machine (they only connect to item handlers) and pull from it.
      */
     public static <T> ResourceHandler<ItemResource> createExtractOnlyItemHandler(MachineStorageHolder<T> holder, T object) {
-        return new ItemStorageImpl<>(holder, object, false);
+        return ITEM_HANDLERS.computeIfAbsent(object, _ -> new ItemStorageImpl<>(holder, object, false));
     }
 
     public static <T> ResourceHandler<FluidResource> createFluidHandler(MachineStorageHolder<T> holder, T object) {
-        return new FluidStorageImpl<>(holder, object);
+        return FLUID_HANDLERS.computeIfAbsent(object, _ -> new FluidStorageImpl<>(holder, object));
     }
 
     private static final class ItemStorageImpl<T> extends SnapshotJournal<Object2LongLinkedOpenHashMap<ItemKey>> implements ResourceHandler<ItemResource> {

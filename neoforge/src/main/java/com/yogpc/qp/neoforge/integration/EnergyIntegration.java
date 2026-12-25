@@ -1,5 +1,6 @@
 package com.yogpc.qp.neoforge.integration;
 
+import com.google.common.collect.MapMaker;
 import com.yogpc.qp.PlatformAccess;
 import com.yogpc.qp.machine.PowerEntity;
 import net.minecraft.core.Direction;
@@ -12,7 +13,15 @@ import net.neoforged.neoforge.transfer.transaction.SnapshotJournal;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Map;
+
 public final class EnergyIntegration {
+    /**
+     * One handler, so one journal, per machine. With a journal per lookup, two sides used in one transaction are
+     * reverted in the order of their first use, and the machine ends with the energy the second one saw.
+     */
+    private static final Map<PowerEntity, PowerEntityStorage> HANDLERS = new MapMaker().weakKeys().weakValues().makeMap();
+
     @SubscribeEvent
     public static void attachCapabilities(RegisterCapabilitiesEvent event) {
         for (BlockEntityType<?> blockEntityType : PlatformAccess.getAccess().registerObjects().getBlockEntityTypes()) {
@@ -23,7 +32,7 @@ public final class EnergyIntegration {
     @Nullable
     private static EnergyHandler provider(Object entity, Direction direction) {
         if (entity instanceof PowerEntity powerEntity) {
-            return new PowerEntityStorage(powerEntity, direction);
+            return HANDLERS.computeIfAbsent(powerEntity, PowerEntityStorage::new);
         }
         return null;
     }
@@ -31,7 +40,7 @@ public final class EnergyIntegration {
     private static final class PowerEntityStorage extends SnapshotJournal<Long> implements EnergyHandler {
         private final PowerEntity entity;
 
-        PowerEntityStorage(PowerEntity entity, Direction ignored) {
+        PowerEntityStorage(PowerEntity entity) {
             this.entity = entity;
         }
 
