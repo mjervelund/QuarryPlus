@@ -146,6 +146,8 @@ public final class MachineStorageNeoForge extends MachineStorage {
 
         @Override
         public int extract(int index, FluidResource resource, int amount, TransactionContext transaction) {
+            // Only the resource asked for: the caller takes the returned amount as that fluid.
+            if (resource.isEmpty() || !resource.equals(getResource(index))) return 0;
             updateSnapshots(transaction);
             var drained = storage().drainFluidByIndex(index, TransferNeoForge.toCommonAmount(amount), true);
             return TransferNeoForge.toNeoForge(drained).getAmount();

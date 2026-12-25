@@ -25,7 +25,8 @@ public final class AdvPumpFluidHandlerTest {
             TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestLoadHandler", instance::loadHandler),
             TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestInsertionIsRefused", instance::insertionIsRefused),
             TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestExtractionIsAllowed", instance::extractionIsAllowed),
-            TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestExtractionRevertsWithoutCommit", instance::extractionRevertsWithoutCommit)
+            TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestExtractionRevertsWithoutCommit", instance::extractionRevertsWithoutCommit),
+            TestFunction.create(QuarryPlus.modID, "AdvPumpFluidHandlerTestExtractsOnlyTheAskedFluid", instance::extractsOnlyTheAskedFluid)
         );
     }
 
@@ -80,6 +81,24 @@ public final class AdvPumpFluidHandlerTest {
         }
 
         assertEquals(MachineStorage.ONE_BUCKET, storage.getFluidCount(Fluids.WATER), "Without commit, the extraction must be reverted");
+        helper.succeed();
+    }
+
+    public void extractsOnlyTheAskedFluid(GameTestHelper helper) {
+        var storage = MachineStorage.of();
+        for (int i = 0; i < 5; i++) storage.addBucketFluid(new ItemStack(Items.WATER_BUCKET));
+        storage.addBucketFluid(new ItemStack(Items.LAVA_BUCKET));
+        var handler = new AdvPumpFluidHandler<>(ACCESSOR, new MachineStorageHolder.Constant(storage));
+
+        int lava;
+        try (var tx = Transaction.openRoot()) {
+            lava = handler.extract(FluidResource.of(Fluids.LAVA), 6 * FluidType.BUCKET_VOLUME, tx);
+            tx.commit();
+        }
+
+        assertEquals(FluidType.BUCKET_VOLUME, lava, "Only the one bucket of lava may come out as lava");
+        assertEquals(5L * MachineStorage.ONE_BUCKET, storage.getFluidCount(Fluids.WATER), "The water must stay");
+        assertEquals(0, storage.getFluidCount(Fluids.LAVA), "The lava must be gone");
         helper.succeed();
     }
 }
