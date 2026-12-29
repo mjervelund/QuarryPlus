@@ -74,6 +74,6 @@ public final class MoverContainer extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return entity.getBlockPos().distToCenterSqr(player.position()) < 64;
+        return !entity.isRemoved() && entity.getBlockPos().distToCenterSqr(player.position()) < 64;
     }
 }
