@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import org.jetbrains.annotations.Nullable;
 
 public final class ModuleContainer extends AbstractContainerMenu {
@@ -19,12 +20,13 @@ public final class ModuleContainer extends AbstractContainerMenu {
     @Nullable
     final YAccessor<?> yAccessor;
     private final BlockPos pos;
+    private final @Nullable BlockEntity entity;
 
     public ModuleContainer(int id, Inventory inventory, BlockPos pos) {
         super(PlatformAccess.getAccess().registerObjects().moduleContainer().get(), id);
         this.pos = pos;
 
-        var entity = inventory.player.level().getBlockEntity(pos);
+        entity = inventory.player.level().getBlockEntity(pos);
         moduleInventory = ModuleInventoryHolder.getFromObject(entity).orElse(null);
         yAccessor = YAccessor.get(entity);
         final int oneBox = 18;
@@ -87,6 +89,7 @@ public final class ModuleContainer extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return pos.closerToCenterThan(player.position(), 8);
+        // The modules of a removed block are already dropped, what is put in later would be lost.
+        return (entity == null || !entity.isRemoved()) && pos.closerToCenterThan(player.position(), 8);
     }
 }
